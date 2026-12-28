@@ -80,7 +80,7 @@ export class RustCoreClient {
         reject(new Error("Rust core request timed out."));
       }, 5_000);
       this.pending.set(id, { resolve: value => resolve(value as T), reject, timeout });
-      child.stdin.write(`${JSON.stringify({ id, command })}\n", error => {
+      child.stdin.write(`${JSON.stringify({ id, command, ...payload })}\\n`, error => {
         if (!error) return;
         clearTimeout(timeout);
         this.pending.delete(id);
