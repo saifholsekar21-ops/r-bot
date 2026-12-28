@@ -5,7 +5,11 @@ export class OpenAICompatibleRuntime implements ModelRuntime {
   constructor(private readonly config: RuntimeConfig) {}
 
   async generate(request: RuntimeRequest): Promise<RuntimeResponse> {
-    const endpoint = new URL("/chat/completions", this.config.baseUrl.endsWith("/") ? this.config.baseUrl : this.config.baseUrl + "/");
+    const base = this.config.baseUrl.replace(/\\/+$/, "");
+    const endpoint = new URL(`${base}/chat/completions`);
+    if (endpoint.protocol !== "http:" && endpoint.protocol !== "https:") {
+      throw new Error("Runtime URL must use HTTP or HTTPS.");
+    }
     const started = Date.now();
     const response = await fetch(endpoint, {
       method: "POST",
