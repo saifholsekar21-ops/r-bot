@@ -1,4 +1,4 @@
-use rbot_core::{health, validate_task, AgentAssignment, TaskEnvelope};
+use rbot_core::{health, validate_assignments, validate_task, AgentAssignment, TaskEnvelope};
 use serde::{Deserialize, Serialize};
 use std::io::{self, BufRead, Write};
 
@@ -33,7 +33,13 @@ fn handle(request: Request) -> serde_json::Value {
         "validateTask" => {
             let result = request.task.as_deref().ok_or_else(|| "Missing task field.".to_string())
                 .and_then(|task| validate_task(task).map(|_| task.trim().to_string()))
-                .map(|task| TaskEnvelope { task, assignments: request.assignments.unwrap_or_default() });
+                .and_then(|task| {
+                    let assignments = request.assignments.unwrap_or_default();
+                    if !assignments.is_empty() {
+                        validate_assignments(&assignments)?;
+                    }
+                    Ok(TaskEnvelope { task, assignments })
+                });
             serde_json::to_value(respond(id, result)).expect("task response serializes")
         }
         _ => serde_json::to_value(respond::<String>(id, Err("Unsupported command.".to_string())))
