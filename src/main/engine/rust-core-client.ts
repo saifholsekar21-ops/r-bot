@@ -50,7 +50,10 @@ export class RustCoreClient {
     child.stderr.on("data", () => {
       // Keep diagnostic output away from the JSON-lines protocol on stdout.
     });
-    child.on("error", error => this.failPending(error));
+    child.on("error", error => {
+      if (this.child === child) this.child = undefined;
+      this.failPending(error);
+    });
     child.on("exit", (code, signal) => {
       this.child = undefined;
       this.failPending(new Error(`Rust core exited (code ${code ?? "none"}, signal ${signal ?? "none"}).`));
@@ -65,7 +68,7 @@ export class RustCoreClient {
     }
   }
 
-  private request<T>(command: string): Promise<T> {
+  private request<T>(command: string, payload: Record<string, unknown> = {}): Promise<T> {
     this.start();
     const child = this.child;
     if (!child?.stdin.writable) return Promise.reject(new Error("Rust core input is unavailable."));
@@ -84,6 +87,10 @@ export class RustCoreClient {
         reject(error);
       });
     });
+  }
+
+  async validateTask(task: string): Promise<void> {
+    await this.request("validateTask", { task });
   }
 
   async health(): Promise<RustCoreHealth> {
