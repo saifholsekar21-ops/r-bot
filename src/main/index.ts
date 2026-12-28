@@ -1,5 +1,26 @@
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, ipcMain } from "electron";
 import { join } from "node:path";
+import { OpenAICompatibleRuntime } from "./engine/openai-compatible-runtime";
+import { RexOrchestrator } from "./engine/orchestrator";
+import type { RunEvent } from "./engine/types";
+
+const runtime = new OpenAICompatibleRuntime({
+  baseUrl: process.env.R_BOT_BASE_URL ?? "http://127.0.0.1:8080/v1",
+  model: process.env.R_BOT_MODEL ?? "local-model",
+  apiKey: process.env.R_BOT_API_KEY
+});
+const rex = new RexOrchestrator(runtime);
+
+rex.subscribe((event: RunEvent) => {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send("rbot:task:event", event);
+  }
+});
+
+ipcMain.handle("rbot:task:run", async (_event, input: unknown) => {
+  if (typeof input !== "string") throw new Error("Task input must be text.");
+  return rex.run(input);
+});
 
 function createWindow() {
   const window = new BrowserWindow({
