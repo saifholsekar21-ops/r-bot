@@ -88,8 +88,8 @@ export class RustCoreClient {
 
   async health(): Promise<RustCoreHealth> {
     try {
-      const result = await this.request<Omit<RustCoreHealth, "available" | "status"> & { status: string }>("health");
-      return { available: true, status: "ready", ...result };
+      const result = await this.request<{ version: string; maxAgentsPerTask: number; maxConcurrency: number }>("health");
+      return { ...result, available: true, status: "ready" };
     } catch (error) {
       return {
         available: false,
