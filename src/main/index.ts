@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain } from "electron";
 import { join } from "node:path";
 import { OpenAICompatibleRuntime } from "./engine/openai-compatible-runtime";
 import { RexOrchestrator } from "./engine/orchestrator";
+import { RustCoreClient } from "./engine/rust-core-client";
 import type { RunEvent } from "./engine/types";
 
 const runtime = new OpenAICompatibleRuntime({
@@ -10,6 +11,9 @@ const runtime = new OpenAICompatibleRuntime({
   apiKey: process.env.R_BOT_API_KEY
 });
 const rex = new RexOrchestrator(runtime);
+const rustCore = process.env.R_BOT_CORE_BIN
+  ? new RustCoreClient(process.env.R_BOT_CORE_BIN)
+  : undefined;
 
 rex.subscribe((event: RunEvent) => {
   for (const window of BrowserWindow.getAllWindows()) {
@@ -19,7 +23,15 @@ rex.subscribe((event: RunEvent) => {
 
 ipcMain.handle("rbot:task:run", async (_event, input: unknown) => {
   if (typeof input !== "string") throw new Error("Task input must be text.");
+  if (rustCore) await rustCore.validateTask(input);
   return rex.run(input);
+});
+
+ipcMain.handle("rbot:core:status", async () => {
+  if (!rustCore) {
+    return { available: false, status: "unavailable", reason: "R_BOT_CORE_BIN is not configured." };
+  }
+  return rustCore.health();
 });
 
 function createWindow() {
@@ -38,4 +50,5 @@ app.whenReady().then(() => {
   createWindow();
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+app.on("before-quit", () => rustCore?.close());
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
