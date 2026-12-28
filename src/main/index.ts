@@ -23,6 +23,7 @@ rex.subscribe((event: RunEvent) => {
 
 ipcMain.handle("rbot:task:run", async (_event, input: unknown) => {
   if (typeof input !== "string") throw new Error("Task input must be text.");
+  if (rustCore) await rustCore.validateTask(input);
   return rex.run(input);
 });
 
